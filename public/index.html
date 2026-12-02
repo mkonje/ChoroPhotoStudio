@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChoroPhotoStudio — Bulk AI Image Generation Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#080a0f',
+              surface: '#0f131c',
+              panel: '#151a26',
+              elevated: '#1c2333',
+              border: '#252e42',
+              accent: '#06b6d4',
+              violet: '#8b5cf6',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #080a0f;
+      color: #e2e8f0;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .studio-grid-bg {
+      background-image:
+        radial-gradient(circle at 15% 10%, rgba(6, 182, 212, 0.08), transparent 38%),
+        radial-gradient(circle at 85% 0%, rgba(139, 92, 246, 0.08), transparent 36%);
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #0f131c;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #2b354b;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #3b4866;
+    }
+    @keyframes pulse-border {
+      0%, 100% { border-color: rgba(6, 182, 212, 0.5); }
+      50% { border-color: rgba(139, 92, 246, 0.9); }
+    }
+    .generating-card {
+      animation: pulse-border 1.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen studio-grid-bg antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+  <!-- Top Studio Header -->
+  <header class="sticky top-0 z-30 border-b border-studio-border bg-studio-bg/85 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div class="flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-violet-600 shadow-lg shadow-cyan-500/20">
+          <svg class="h-5 w-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg font-bold tracking-tight text-white">ChoroPhotoStudio</h1>
+            <span class="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
+              Workers AI
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Bulk Cloudflare Image Studio &amp; External Connector</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="flex items-center gap-1 rounded-xl border border-studio-border bg-studio-surface p-1">
+        <button id="tabBtnStudio" data-tab="studio" class="tab-btn rounded-lg bg-studio-elevated px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm transition">
+          Studio Workspace
+        </button>
+        <button id="tabBtnIntegrations" data-tab="integrations" class="tab-btn rounded-lg px-3.5 py-1.5 text-xs font-medium text-slate-400 transition hover:text-slate-200">
+          Integrations / Connector
+        </button>
+      </nav>
+
+      <!-- Live Status Pills + Settings -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="credsStatusBadge" class="flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-300">
+          <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+          <span>Credentials Needed</span>
+        </div>
+
+        <div id="bridgeStatusBadge" class="flex items-center gap-1.5 rounded-full border border-slate-700 bg-studio-surface px-2.5 py-1 text-xs font-medium text-slate-400" title="Backend runtime status">
+          <span class="h-2 w-2 rounded-full bg-slate-500"></span>
+          <span>Checking Backend...</span>
+        </div>
+
+        <button id="openSettingsBtn" class="inline-flex items-center gap-1.5 rounded-xl border border-studio-border bg-studio-panel px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-cyan-500/50 hover:bg-studio-elevated hover:text-white">
+          <svg class="h-4 w-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          Settings
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="mx-auto max-w-[1600px] px-4 py-6 sm:px-6">
+    <!-- ==================== STUDIO TAB ==================== -->
+    <section id="tabStudio" class="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <!-- Left Column: Bulk Input, Controls & Console -->
+      <div class="space-y-5 lg:col-span-5 xl:col-span-4">
+        <!-- Bulk Prompt Input Card -->
+        <div class="rounded-2xl border border-studio-border bg-studio-surface/90 p-5 shadow-xl">
+          <div class="mb-3 flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-semibold text-white">Bulk Prompt Queue</h2>
+              <p class="text-xs text-slate-400">One prompt per line, or drop a .txt / .csv file</p>
+            </div>
+            <span id="promptCountBadge" class="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 font-mono text-xs font-semibold text-cyan-300">
+              0 prompts
+            </span>
+          </div>
+
+          <div id="dropZone" class="relative rounded-xl border border-studio-border bg-studio-bg transition focus-within:border-cyan-500/60">
+            <textarea
+              id="bulkPromptsInput"
+              rows="9"
+              placeholder="A futuristic glass greenhouse on Mars at sunset&#10;Minimalist espresso machine on brushed walnut counter&#10;Cyberpunk street ramen stall in heavy rain, neon reflections"
+              class="custom-scrollbar w-full resize-y rounded-xl bg-transparent p-3.5 font-mono text-xs leading-relaxed text-slate-100 placeholder-slate-600 focus:outline-none"
+            ></textarea>
+            <div id="dropOverlay" class="pointer-events-none absolute inset-0 hidden items-center justify-center rounded-xl border-2 border-dashed border-cyan-400 bg-cyan-950/70 backdrop-blur-sm">
+              <span class="text-sm font-semibold text-cyan-200">Drop .txt or .csv file to load prompts</span>
+            </div>
+          </div>
+
+          <!-- Input Utility Actions -->
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <label class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-studio-border bg-studio-panel px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white">
+                <svg class="h-3.5 w-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                Upload .txt / .csv
+                <input id="fileUploadInput" type="file" accept=".txt,.csv,text/plain,text/csv" class="hidden" />
+              </label>
+              <button id="loadSamplesBtn" type="button" class="rounded-lg border border-studio-border bg-studio-panel px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white">
+                Samples
+              </button>
+              <button id="dedupePromptsBtn" type="button" class="rounded-lg border border-studio-border bg-studio-panel px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:border-slate-500 hover:text-white" title="Remove duplicate lines">
+                Dedupe
+              </button>
+            </div>
+            <button id="clearPromptsBtn" type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 transition hover:bg-rose-500/10 hover:text-rose-300">
+              Clear
+            </button>
+          </div>
+
+          <!-- Active Style & Model Pill Summary -->
+          <div class="mt-4 rounded-xl border border-studio-border bg-studio-panel/70 p-3 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-medium text-slate-400">Model:</span>
+              <span id="activeModelDisplay" class="truncate font-mono text-cyan-300">@cf/black-forest-labs/flux-1-schnell</span>
+            </div>
+            <div class="mt-1.5 flex items-center justify-between gap-2">
+              <span class="font-medium text-slate-400">Style Guide:</span>
+              <span id="styleGuideSummary" class="truncate text-slate-200">Off</span>
+            </div>
+            <div class="mt-1.5 flex items-center justify-between gap-2">
+              <span class="font-medium text-slate-400">Pacing Delay:</span>
+              <span id="pacingDisplay" class="font-mono text-slate-200">3s between requests</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Queue & Execution Controls Card -->
+        <div class="rounded-2xl border border-studio-border bg-studio-surface/90 p-5 shadow-xl">
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">Execution Controls</h2>
+            <span id="queueStateBadge" class="rounded-full border border-slate-700 bg-studio-panel px-2.5 py-0.5 text-[11px] font-semibold text-slate-300">
+              Idle
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="startBtn" class="col-span-2 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-cyan-500/20 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45">
+              <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
+                <path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z" />
+              </svg>
+              Start Bulk Generation
+            </button>
+
+            <button id="pauseResumeBtn" disabled class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-studio-border bg-studio-panel px-3 py-2 text-xs font-semibold text-slate-200 transition hover:border-amber-500/40 hover:bg-studio-elevated disabled:cursor-not-allowed disabled:opacity-40">
+              Pause
+            </button>
+
+            <button id="stopBtn" disabled class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-studio-border bg-studio-panel px-3 py-2 text-xs font-semibold text-rose-300 transition hover:border-rose-500/40 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-40">
+              Stop / Cancel
+            </button>
+
+            <button id="retryFailedBtn" disabled class="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-studio-border bg-studio-panel px-3 py-2 text-xs font-semibold text-amber-300 transition hover:border-amber-500/40 hover:bg-amber-500/10 disabled:cursor-not-allowed disabled:opacity-40">
+              Retry Failed (<span id="failedCountLabel">0</span>)
+            </button>
+          </div>
+
+          <!-- Progress Bar -->
+          <div class="mt-4">
+            <div class="mb-1.5 flex items-center justify-between text-xs">
+              <span id="progressText" class="font-medium text-slate-300">Generated 0 / 0</span>
+              <span id="progressPercent" class="font-mono text-cyan-300">0%</span>
+            </div>
+            <div class="h-2.5 w-full overflow-hidden rounded-full bg-studio-bg p-0.5 ring-1 ring-studio-border">
+              <div id="progressBar" class="h-full w-0 rounded-full bg-gradient-to-r from-cyan-400 to-violet-500 transition-all duration-300"></div>
+            </div>
+          </div>
+
+          <!-- Active Prompt Preview -->
+          <div class="mt-4 rounded-xl border border-studio-border bg-studio-bg/80 p-3">
+            <div class="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400">
+              <span>Active Prompt Preview</span>
+              <span id="activeTimingInfo" class="font-mono text-cyan-400"></span>
+            </div>
+            <p id="activePromptPreview" class="line-clamp-3 font-mono text-xs text-slate-300">
+              Waiting to start...
+            </p>
+          </div>
+        </div>
+
+        <!-- Real-time Status Log -->
+        <div class="rounded-2xl border border-studio-border bg-studio-surface/90 p-5 shadow-xl">
+          <div class="mb-2.5 flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-white">Studio Console Log</h2>
+            <button id="clearLogBtn" class="text-xs font-medium text-slate-400 hover:text-slate-200">Clear Log</button>
+          </div>
+          <div id="consoleLog" class="custom-scrollbar h-52 overflow-y-auto rounded-xl border border-studio-border bg-studio-bg p-3 font-mono text-[11px] leading-relaxed text-slate-300">
+            <div class="text-slate-500">[ready] ChoroPhotoStudio initialized. Configure credentials in Settings to begin.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Responsive Gallery & Export -->
+      <div class="lg:col-span-7 xl:col-span-8">
+        <div class="flex h-full flex-col rounded-2xl border border-studio-border bg-studio-surface/90 p-5 shadow-xl">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-studio-border pb-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-base font-semibold text-white">Generated Gallery</h2>
+              <span id="galleryStatsBadge" class="rounded-lg border border-studio-border bg-studio-panel px-2.5 py-1 font-mono text-xs text-slate-300">
+                0 items
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center rounded-xl border border-studio-border bg-studio-bg p-0.5 text-xs">
+                <button data-filter="all" class="gallery-filter-btn rounded-lg bg-studio-elevated px-2.5 py-1 font-medium text-white">All</button>
+                <button data-filter="completed" class="gallery-filter-btn rounded-lg px-2.5 py-1 font-medium text-slate-400 hover:text-white">Completed</button>
+                <button data-filter="failed" class="gallery-filter-btn rounded-lg px-2.5 py-1 font-medium text-slate-400 hover:text-white">Failed</button>
+              </div>
+
+              <button id="downloadZipBtn" disabled class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/25 disabled:cursor-not-allowed disabled:opacity-40">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Download All as ZIP
+              </button>
+
+              <button id="clearGalleryBtn" class="rounded-xl border border-studio-border bg-studio-panel px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-rose-500/40 hover:text-rose-300">
+                Clear Gallery
+              </button>
+            </div>
+          </div>
+
+          <!-- Empty Gallery Placeholder -->
+          <div id="galleryEmptyState" class="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-studio-border bg-studio-bg/50 px-6 py-20 text-center">
+            <div class="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-studio-border bg-studio-panel text-cyan-400">
+              <svg class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z" />
+              </svg>
+            </div>
+            <h3 class="text-sm font-semibold text-white">Your Studio Canvas is Empty</h3>
+            <p class="mt-1 max-w-md text-xs text-slate-400">
+              Paste prompts on the left (one per line) or upload a <code class="text-cyan-300">.txt</code>/<code class="text-cyan-300">.csv</code> file, then click <strong class="text-slate-200">Start Bulk Generation</strong>.
+            </p>
+          </div>
+
+          <!-- Responsive Grid Gallery -->
+          <div id="galleryGrid" class="hidden grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== INTEGRATIONS / CONNECTOR TAB ==================== -->
+    <section id="tabIntegrations" class="hidden space-y-6">
+      <!-- Top Connector Summary Banner -->
+      <div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-studio-border bg-studio-surface/90 p-5 shadow-xl">
+        <div>
+          <h2 class="text-base font-bold text-white">External Tool &amp; AI Assistant Connector</h2>
+          <p class="mt-1 text-xs text-slate-400">
+            Call your deployed Cloudflare Worker (<code class="text-cyan-300">*.workers.dev</code>) or local bridge from Claude, Antigravity, OpenCode, scripts, or browser extensions via REST, OpenAPI, MCP, or <code class="text-cyan-300">window.postMessage</code>.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div id="integrationBridgeStatus" class="rounded-xl border border-studio-border bg-studio-bg px-3 py-2 text-xs font-medium text-slate-300">
+            Checking backend...
+          </div>
+          <button id="syncToBridgeBtn" class="hidden rounded-xl bg-cyan-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-cyan-500">
+            Sync Credentials to Bridge
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <!-- REST API Card -->
+        <div class="rounded-2xl border border-studio-border bg-studio-surface/90 p-5 shadow-xl">
+          <div class="mb-3 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-white">1. REST Plugin Endpoint (<code class="text-cyan-300">POST /api/generate</code>)</h3>
+              <p class="text-xs text-slate-400">Pass <code class="text-slate-200">X-CF-Account-ID</code> &amp; <code class="text-slate-200">X-CF-API-Token</code> headers dynamically with zero hardcoded secrets.</p>
+            </div>
+            <button data-copy-target="restExampleCode" class="copy-code-btn rounded-lg border border-studio-border bg-studio-panel px-2.5 py-1 text-xs font-medium text-cyan-300 hover:border-cyan-500/40">
+              Copy cURL
+            </button>
+          </div>
+          <pre id="restExampleCode" class="custom-scrollbar overflow-x-auto rounded-xl border border-studio-border bg-studio-bg p-3.5 font-mono text-xs text-slate-200"></pre>
+        </div>
+
+        <!-- MCP Config Card -->
+        <div class="rounded-2xl border border-studio-border bg-studio-surface/90 p-5 shadow-xl">
+          <div class="mb-3 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-white">2. MCP Server Config (Claude / Antigravity / OpenCode)</h3>
+              <p class="text-xs text-slate-400">Exposes <code class="text-cyan-300">generate_images</code> &amp; <code class="text-cyan-300">get_studio_status</code>; routes to local or deployed <code class="text-cyan-300">CHORO_API_URL</code>.</p>
+            </div>
+            <button data-copy-target="mcpConfigCode" class="copy-code-btn rounded-lg border border-studio-border bg-studio-panel px-2.5 py-1 text-xs font-medium text-cyan-300 hover:border-cyan-500/40">
+              Copy JSON
+            </button>
+          </div>
+          <pre id="mcpConfigCode" class="custom-scrollbar overflow-x-auto rounded-xl border border-studio-border bg-studio-bg p-3.5 font-mono text-xs text-slate-200"></pre>
+        </div>
+
+        <!-- OpenAPI 3.1 Tool Schema Card -->
+        <div class="rounded-2xl border border-studio-border bg-studio-surface/90 p-5 shadow-xl">
+          <div class="mb-3 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-white">3. OpenAPI 3.1 Tool Schema</h3>
+              <p class="text-xs text-slate-400">Also served live at <code class="text-cyan-300">GET /api/openapi.json</code> for AI tool runners.</p>
+            </div>
+            <button data-copy-target="openApiSchemaCode" class="copy-code-btn rounded-lg border border-studio-border bg-studio-panel px-2.5 py-1 text-xs font-medium text-cyan-300 hover:border-cyan-500/40">
+              Copy Schema
+            </button>
+          </div>
+          <pre id="openApiSchemaCode" class="custom-scrollbar max-h-72 overflow-auto rounded-xl border border-studio-border bg-studio-bg p-3.5 font-mono text-xs text-slate-200"></pre>
+        </div>
+
+        <!-- URL Query & window.postMessage Trigger Card -->
+        <div class="rounded-2xl border border-studio-border bg-studio-surface/90 p-5 shadow-xl">
+          <div class="mb-3 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-semibold text-white">4. URL Query &amp; <code class="text-cyan-300">window.postMessage</code> Trigger</h3>
+              <p class="text-xs text-slate-400">Send prompts from bookmarks, browser extensions, or parent frames.</p>
+            </div>
+            <button data-copy-target="postMessageCode" class="copy-code-btn rounded-lg border border-studio-border bg-studio-panel px-2.5 py-1 text-xs font-medium text-cyan-300 hover:border-cyan-500/40">
+              Copy JS
+            </button>
+          </div>
+          <pre id="postMessageCode" class="custom-scrollbar overflow-x-auto rounded-xl border border-studio-border bg-studio-bg p-3.5 font-mono text-xs text-slate-200"></pre>
+
+          <div class="mt-4 flex flex-wrap items-center gap-2 border-t border-studio-border pt-3">
+            <button id="testPostMessageBtn" class="rounded-lg border border-violet-500/40 bg-violet-500/15 px-3 py-1.5 text-xs font-semibold text-violet-200 hover:bg-violet-500/25">
+              Simulate postMessage Queue
+            </button>
+            <button id="copyAutoPromptUrlBtn" class="rounded-lg border border-studio-border bg-studio-panel px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-500/40">
+              Copy Sample ?autoprompt URL
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== SETTINGS MODAL / DRAWER ==================== -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-studio-border bg-studio-surface shadow-2xl">
+      <div class="flex items-center justify-between border-b border-studio-border px-6 py-4">
+        <div>
+          <h2 class="text-base font-bold text-white">Studio &amp; Cloudflare Settings</h2>
+          <p class="text-xs text-slate-400">Stored locally in your browser (<code class="text-cyan-300">localStorage</code>) — never hardcoded on the server</p>
+        </div>
+        <button id="closeSettingsBtn" class="rounded-lg p-1.5 text-slate-400 transition hover:bg-studio-elevated hover:text-white" aria-label="Close settings">
+          <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="settingsForm" class="custom-scrollbar flex-1 space-y-5 overflow-y-auto px-6 py-5">
+        <!-- Cloudflare Credentials -->
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label for="cfAccountIdInput" class="mb-1.5 block text-xs font-semibold text-slate-300">Cloudflare Account ID</label>
+            <div class="relative">
+              <input id="cfAccountIdInput" type="password" autocomplete="off" placeholder="e.g. a1b2c3d4e5f6..." class="w-full rounded-xl border border-studio-border bg-studio-bg py-2 pl-3 pr-14 font-mono text-xs text-white placeholder-slate-600 focus:border-cyan-500 focus:outline-none" />
+              <button type="button" data-toggle-secret="cfAccountIdInput" class="toggle-secret-btn absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-0.5 text-[11px] font-medium text-slate-400 hover:bg-studio-elevated hover:text-cyan-300">
+                Show
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label for="cfApiTokenInput" class="mb-1.5 block text-xs font-semibold text-slate-300">Cloudflare API Token</label>
+            <div class="relative">
+              <input id="cfApiTokenInput" type="password" autocomplete="off" placeholder="Workers AI Read/Run token" class="w-full rounded-xl border border-studio-border bg-studio-bg py-2 pl-3 pr-14 font-mono text-xs text-white placeholder-slate-600 focus:border-cyan-500 focus:outline-none" />
+              <button type="button" data-toggle-secret="cfApiTokenInput" class="toggle-secret-btn absolute right-2 top-1/2 -translate-y-1/2 rounded-md px-2 py-0.5 text-[11px] font-medium text-slate-400 hover:bg-studio-elevated hover:text-cyan-300">
+                Show
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Model Selector -->
+        <div>
+          <label for="modelSelect" class="mb-1.5 block text-xs font-semibold text-slate-300">Cloudflare Workers AI Model</label>
+          <select id="modelSelect" class="w-full rounded-xl border border-studio-border bg-studio-bg px-3 py-2 font-mono text-xs text-white focus:border-cyan-500 focus:outline-none">
+            <option value="@cf/black-forest-labs/flux-1-schnell">@cf/black-forest-labs/flux-1-schnell (Default — Fast &amp; Sharp)</option>
+            <option value="@cf/stabilityai/stable-diffusion-xl-base-1.0">@cf/stabilityai/stable-diffusion-xl-base-1.0</option>
+            <option value="@cf/bytedance/stable-diffusion-xl-lightning">@cf/bytedance/stable-diffusion-xl-lightning</option>
+            <option value="@cf/lykon/dreamshaper-8-lcm">@cf/lykon/dreamshaper-8-lcm</option>
+            <option value="__custom__">Custom Model ID...</option>
+          </select>
+
+          <div id="customModelWrapper" class="mt-2.5 hidden">
+            <input id="customModelInput" type="text" placeholder="@cf/vendor/custom-image-model" class="w-full rounded-xl border border-studio-border bg-studio-bg px-3 py-2 font-mono text-xs text-white placeholder-slate-600 focus:border-cyan-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <!-- Global System Prompt / Style Guide -->
+        <div class="rounded-xl border border-studio-border bg-studio-bg/60 p-4">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <label for="systemPromptInput" class="text-xs font-semibold text-slate-200">Global System Prompt / Style Guide</label>
+            <select id="systemPromptPosition" class="rounded-lg border border-studio-border bg-studio-panel px-2.5 py-1 text-xs font-medium text-cyan-300 focus:outline-none">
+              <option value="prefix">Position: Prefix</option>
+              <option value="suffix">Position: Suffix</option>
+            </select>
+          </div>
+
+          <textarea
+            id="systemPromptInput"
+            rows="3"
+            placeholder="Cinematic lighting, 8k resolution, ultra-detailed, no text, photorealistic"
+            class="w-full rounded-xl border border-studio-border bg-studio-bg p-3 text-xs text-slate-100 placeholder-slate-600 focus:border-cyan-500 focus:outline-none"
+          ></textarea>
+
+          <label class="mt-2.5 flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+            <input id="useSystemPromptCheckbox" type="checkbox" class="h-4 w-4 rounded border-studio-border bg-studio-bg text-cyan-500 focus:ring-cyan-500" />
+            <span>Prepend/Append System Prompt to every bulk prompt</span>
+          </label>
+
+          <div class="mt-2.5 rounded-lg border border-studio-border bg-studio-panel/60 px-3 py-2 text-[11px] text-slate-400">
+            <span class="font-semibold text-slate-300">Merged Preview:</span>
+            <span id="mergedPromptPreview" class="ml-1 font-mono text-cyan-300">a red sports car</span>
+          </div>
+        </div>
+
+        <!-- Rate-Limit Pacing -->
+        <div class="rounded-xl border border-studio-border bg-studio-bg/60 p-4">
+          <div class="mb-2 flex items-center justify-between">
+            <label for="delaySlider" class="text-xs font-semibold text-slate-200">Rate-Limit Pacing Delay (seconds between requests)</label>
+            <div class="flex items-center gap-1.5">
+              <input id="delayNumberInput" type="number" min="0" max="60" step="0.5" value="3" class="w-16 rounded-lg border border-studio-border bg-studio-bg px-2 py-1 text-center font-mono text-xs text-cyan-300 focus:border-cyan-500 focus:outline-none" />
+              <span class="text-xs text-slate-400">sec</span>
+            </div>
+          </div>
+          <input id="delaySlider" type="range" min="0" max="30" step="0.5" value="3" class="w-full accent-cyan-500" />
+          <p class="mt-1 text-[11px] text-slate-400">Helps avoid Cloudflare <code class="text-amber-300">429 Too Many Requests</code> errors. Automatic exponential backoff still protects every request.</p>
+        </div>
+
+        <!-- Backend / Proxy Options -->
+        <div class="rounded-xl border border-studio-border bg-studio-bg/60 p-4 space-y-3">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label for="connectionModeSelect" class="mb-1 block text-xs font-semibold text-slate-300">API Transport Mode</label>
+              <select id="connectionModeSelect" class="w-full rounded-xl border border-studio-border bg-studio-bg px-3 py-2 text-xs text-white focus:border-cyan-500 focus:outline-none">
+                <option value="auto">Auto (Use Worker/Bridge Proxy if online)</option>
+                <option value="proxy">Backend Proxy (/api/cf-proxy)</option>
+                <option value="direct">Direct Cloudflare REST API</option>
+              </select>
+            </div>
+            <div>
+              <label for="bridgeUrlInput" class="mb-1 block text-xs font-semibold text-slate-300">Backend / Worker Base URL</label>
+              <input id="bridgeUrlInput" type="text" placeholder="Same-origin or http://localhost:3030" class="w-full rounded-xl border border-studio-border bg-studio-bg px-3 py-2 font-mono text-xs text-white focus:border-cyan-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <label id="syncToBridgeRow" class="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
+            <input id="syncToBridgeCheckbox" type="checkbox" checked class="h-4 w-4 rounded border-studio-border bg-studio-bg text-cyan-500 focus:ring-cyan-500" />
+            <span>Sync credentials &amp; style config to Local Node Bridge (<code class="text-cyan-300">/api/config</code>) when running locally</span>
+          </label>
+        </div>
+      </form>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-studio-border bg-studio-panel/50 px-6 py-4">
+        <button id="clearSettingsBtn" type="button" class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20">
+          Clear Saved Settings
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="cancelSettingsBtn" type="button" class="rounded-xl border border-studio-border bg-studio-panel px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white">
+            Cancel
+          </button>
+          <button id="saveSettingsBtn" type="submit" form="settingsForm" class="rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 px-5 py-2 text-xs font-semibold text-white shadow-lg shadow-cyan-500/20 hover:brightness-110">
+            Save Settings
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LIGHTBOX MODAL ==================== -->
+  <div id="lightboxModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4 backdrop-blur-md">
+    <div class="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-studio-border bg-studio-surface shadow-2xl">
+      <div class="flex items-center justify-between border-b border-studio-border px-5 py-3">
+        <div class="min-w-0 pr-4">
+          <h3 id="lightboxTitle" class="truncate text-sm font-semibold text-white">Generated Image</h3>
+          <p id="lightboxMeta" class="font-mono text-[11px] text-slate-400"></p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="lightboxDownloadBtn" class="rounded-lg bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-cyan-500">
+            Download PNG
+          </button>
+          <button id="closeLightboxBtn" class="rounded-lg p-1.5 text-slate-400 hover:bg-studio-elevated hover:text-white">
+            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="flex flex-1 items-center justify-center overflow-auto bg-studio-bg p-4">
+        <img id="lightboxImg" src="" alt="Generated preview" class="max-h-[68vh] rounded-xl object-contain shadow-2xl" />
+      </div>
+      <div class="border-t border-studio-border bg-studio-panel/60 px-5 py-3 text-xs">
+        <div class="text-slate-400">Final Prompt:</div>
+        <p id="lightboxPrompt" class="mt-0.5 font-mono text-slate-200"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastContainer" class="pointer-events-none fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+.chorophoto-config.json
+.env
+.env.*
+.dev.vars
+.wrangler/
+node_modules/
+output/

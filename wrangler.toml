@@ -1,0 +1,15 @@
+name = "chorophotostudio"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# Optional: Uncomment below ONLY if you want the Worker itself to fall back
+# to your deploying account's Workers AI binding without X-CF-Account-ID / X-CF-API-Token headers.
+# Note: Leaving this commented keeps your public *.workers.dev deployment protected
+# from unauthorized usage because callers must provide their own Cloudflare credentials.
+# [ai]
+# binding = "AI"

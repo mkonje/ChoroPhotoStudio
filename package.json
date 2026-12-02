@@ -1,0 +1,27 @@
+{
+  "name": "chorophotostudio",
+  "version": "2.0.0",
+  "description": "ChoroPhotoStudio - Bulk AI Image Generation Studio for Cloudflare Workers AI, deployable to Cloudflare Workers (*.workers.dev) with REST/MCP connector support",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy",
+    "mcp": "node server.js --mcp"
+  },
+  "keywords": [
+    "cloudflare-workers",
+    "cloudflare-workers-ai",
+    "flux-1-schnell",
+    "bulk-image-generation",
+    "mcp",
+    "ai-studio"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^3.99.0"
+  }
+}

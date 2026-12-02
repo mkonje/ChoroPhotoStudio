@@ -1,0 +1,3 @@
+# Optional local Wrangler secrets for `npx wrangler dev` (never commit `.dev.vars`)
+CF_ACCOUNT_ID=
+CF_API_TOKEN=
