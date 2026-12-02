@@ -1,6 +1,19 @@
 # ChoroPhotoStudio
 
-A sleek, dark-mode **bulk AI image generation studio** for **Cloudflare Workers AI** (`@cf/black-forest-labs/flux-1-schnell`, SDXL, and custom models). Ready to deploy directly to **Cloudflare Workers (`*.workers.dev`)** with **zero custom domain required**, while exposing clean REST, OpenAPI 3.1, and MCP connector endpoints for external AI tools like **Claude**, **Antigravity**, and **OpenCode**.
+A sleek, dark-mode **bulk AI image generation studio** and **external AI connector** powered by **Cloudflare Workers AI** (`@cf/black-forest-labs/flux-1-schnell`, SDXL, and custom models).
+
+Live at **`[https://chorophotostudio.nmkonje.workers.dev](https://chorophotostudio.nmkonje.workers.dev)`** with **zero custom domain required** and **bring-your-own-credentials (BYOK)**—use it directly in your browser without deploying, deploy your own copy to Cloudflare Workers, or connect external AI tools (**Claude**, **Antigravity**, **OpenCode**, scripts, and browser extensions).
+
+---
+
+## Use Immediately (No Deployment Required)
+
+Don't want to deploy your own instance? Open the live studio in your browser and bring your own Cloudflare **Account ID** and **API Token** (saved locally in your browser's `localStorage` or passed dynamically per request—zero credentials are stored on the server):
+
+1. **Open the Live Studio:** Visit [https://chorophotostudio.nmkonje.workers.dev](https://chorophotostudio.nmkonje.workers.dev).
+2. **Get Your Cloudflare Credentials:** In the [Cloudflare Dashboard](https://dash.cloudflare.com/), copy your **Account ID** from the sidebar and create an API Token (**My Profile → API Tokens → Create Token**) with **Workers AI Read & Write** permissions.
+3. **Configure in Settings:** Click **Settings**, paste your **Cloudflare Account ID** and **Cloudflare API Token**, choose your model and System Prompt / Style Guide, and click **Save Settings**.
+4. **Generate or Connect:** Run bulk prompts directly in **Studio Workspace** or open **Integrations / Connector** to copy ready-made snippets for external tools.
 
 ---
 
@@ -23,7 +36,7 @@ ChoroPhotoStudio/
 
 ## Features
 
-- **Persistent Browser Settings (`localStorage`):**
+- **Persistent Browser Settings (`localStorage` + Dynamic Headers):**
   - **Cloudflare Account ID** & **Cloudflare API Token** (with Show/Hide toggles; never hardcoded on the server)
   - **Model Selector:** `@cf/black-forest-labs/flux-1-schnell` (default), SDXL Base 1.0, SDXL Lightning, DreamShaper 8 LCM, or Custom Model ID
   - **Global System Prompt / Style Guide:** Multiline style rule with `Prefix` / `Suffix` selector and per-batch toggle
@@ -35,7 +48,7 @@ ChoroPhotoStudio/
   - Responsive grid gallery with Lightbox preview, **Download PNG**, **Regenerate**, and **Download All as ZIP** (including `prompts_manifest.json`)
 - **Cloudflare & External Tool Ready:**
   - Full CORS headers on every API route (`Access-Control-Allow-Origin: *`, `X-CF-Account-ID`, `X-CF-API-Token`)
-  - Dynamic credential injection via request headers or body so your public `*.workers.dev` deployment stays safe and reusable
+  - Dynamic credential injection via request headers or body so public deployments stay safe and reusable across users and tools
 
 ---
 
@@ -53,7 +66,7 @@ git push -u origin main
 
 ---
 
-## Step 2: Deploy to Cloudflare (No Custom Domain Needed)
+## Step 2: Deploy Your Own Copy to Cloudflare (Optional — No Custom Domain Needed)
 
 ### Option A: One-Click / Git Integration in Cloudflare Dashboard
 1. Log in to the [Cloudflare Dashboard](https://dash.cloudflare.com/).
@@ -76,7 +89,7 @@ npx wrangler deploy
 
 ## Step 3: Enter Your Cloudflare Credentials in Settings
 
-1. Open your deployed URL (`https://chorophotostudio.<your-subdomain>.workers.dev`) or local URL.
+1. Open your deployed URL (`[https://chorophotostudio.nmkonje.workers.dev](https://chorophotostudio.nmkonje.workers.dev)` or your own `*.workers.dev` URL) or local URL.
 2. Create a Cloudflare API Token at **My Profile → API Tokens → Create Token** with **Workers AI: Read & Edit** (or **Run**) permission, and copy your **Account ID** from the Cloudflare Dashboard sidebar.
 3. Click **Settings** in ChoroPhotoStudio, paste your **Cloudflare Account ID** and **Cloudflare API Token**, pick your model and System Prompt / Style Guide, and click **Save Settings**.
 
@@ -84,11 +97,11 @@ npx wrangler deploy
 
 ## Step 4: Connect External AI Tools (Claude, Antigravity, OpenCode)
 
-### 1. REST Endpoint (`POST /api/generate`)
-Call your deployed Worker URL directly from any script, plugin, or agent tool runner:
+### 1. REST Plugin Endpoint (`POST /api/generate`)
+Call the deployed Worker URL directly from any script, plugin, or agent tool runner using dynamic `X-CF-Account-ID` and `X-CF-API-Token` headers:
 
 ```bash
-curl -X POST "https://chorophotostudio.<your-subdomain>.workers.dev/api/generate" \
+curl -X POST "https://chorophotostudio.nmkonje.workers.dev/api/generate" \
   -H "Content-Type: application/json" \
   -H "X-CF-Account-ID: YOUR_CLOUDFLARE_ACCOUNT_ID" \
   -H "X-CF-API-Token: YOUR_CLOUDFLARE_API_TOKEN" \
@@ -106,8 +119,8 @@ curl -X POST "https://chorophotostudio.<your-subdomain>.workers.dev/api/generate
 - `GET /api/health` — Returns runtime status and default model.
 - `GET /api/openapi.json` — Returns the live OpenAPI 3.1 schema for your deployed URL.
 
-### 2. MCP Server Connector (Claude Desktop / Antigravity / OpenCode)
-You can run the included zero-dependency stdio MCP bridge against either your deployed Cloudflare Worker (`CHORO_API_URL`) or your local machine:
+### 2. MCP Server Config (Claude Desktop / Antigravity / OpenCode)
+Exposes `generate_images` and `get_studio_status` tools via the local stdio MCP bridge (`server.js --mcp`) while routing requests to `CHORO_API_URL` (such as `[https://chorophotostudio.nmkonje.workers.dev](https://chorophotostudio.nmkonje.workers.dev)` or your local bridge):
 
 ```json
 {
@@ -116,7 +129,7 @@ You can run the included zero-dependency stdio MCP bridge against either your de
       "command": "node",
       "args": ["C:/path/to/ChoroPhotoStudio/server.js", "--mcp"],
       "env": {
-        "CHORO_API_URL": "https://chorophotostudio.<your-subdomain>.workers.dev",
+        "CHORO_API_URL": "https://chorophotostudio.nmkonje.workers.dev",
         "CF_ACCOUNT_ID": "YOUR_CLOUDFLARE_ACCOUNT_ID",
         "CF_API_TOKEN": "YOUR_CLOUDFLARE_API_TOKEN"
       }
@@ -125,7 +138,14 @@ You can run the included zero-dependency stdio MCP bridge against either your de
 }
 ```
 
-### 3. Local Development Commands
+### 3. OpenAPI 3.1 Tool Schema
+Use the live OpenAPI 3.1 schema directly in compatible AI tools and action runners:
+- **OpenAPI 3.1 URL:** `[https://chorophotostudio.nmkonje.workers.dev/api/openapi.json](https://chorophotostudio.nmkonje.workers.dev/api/openapi.json)`
+
+### 4. URL Query & `window.postMessage` Trigger
+Send prompts into the web UI from bookmarks, browser extensions, or a parent frame using URL query parameters or `window.postMessage` events (copy the ready snippet inside the **Integrations / Connector** tab).
+
+### 5. Local Development Commands
 - **Local Node.js Studio & Bridge (`localhost:3030`):**
   ```bash
   node server.js
